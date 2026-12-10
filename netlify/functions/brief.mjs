@@ -189,7 +189,12 @@ Use only facts present in the headlines and snippets; do not invent numbers or d
     if (!res.ok) return { ok: false, reason: `api-${res.status}`, detail: (await res.text()).slice(0, 300) };
     const data = await res.json();
     const text = (data.content || []).filter((c) => c.type === "text").map((c) => c.text).join("");
-    const parsed = extractJSON(text);
+    let parsed;
+    try {
+      parsed = extractJSON(text);
+    } catch (e) {
+      return { ok: false, reason: "bad-json", detail: `${e} | stop=${data.stop_reason} | ${text.slice(0, 200)}` };
+    }
     return { ok: true, model: data.model || model, ...parsed };
   } catch (e) {
     return { ok: false, reason: e.name === "AbortError" ? "timeout" : "error", detail: String(e).slice(0, 300) };
@@ -235,7 +240,7 @@ export default async (req) => {
     topic: topicId,
     label: topic.label,
     generatedAt: new Date().toISOString(),
-    ai: ai.ok ? { ok: true, model: ai.model } : { ok: false, reason: ai.reason },
+    ai: ai.ok ? { ok: true, model: ai.model } : { ok: false, reason: ai.reason, detail: ai.detail },
     topline: ai.ok && Array.isArray(ai.topline) ? ai.topline : [],
     stories: shown,
     failedSources,
