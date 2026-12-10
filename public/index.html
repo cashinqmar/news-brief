@@ -86,11 +86,10 @@
     <div class="masthead">
       <h1>The Brief</h1>
       <div class="actions">
-        <button class="icon-btn" id="refresh" title="Refresh">↻<span class="label">Refresh</span></button>
         <button class="icon-btn" id="theme" title="Toggle dark mode" aria-label="Toggle dark mode">◐</button>
       </div>
     </div>
-    <div class="dateline"><span id="today"></span><span id="updated"></span></div>
+    <div class="dateline"><span id="today"></span><span id="updated"></span><span id="next"></span></div>
   </header>
 
   <nav id="tabs" role="tablist"></nav>
@@ -121,7 +120,7 @@ $("theme").onclick = () => {
   applyTheme(t); store.set("brief-theme", t);
 };
 
-$("today").textContent = new Date().toLocaleDateString("en-IN", { timeZone: IST, weekday: "long", day: "numeric", month: "long", year: "numeric" });
+$("next").textContent = "Next edition 6:00 am IST";
 
 function ago(iso) {
   if (!iso) return "";
@@ -157,7 +156,6 @@ let reqId = 0;
 async function load() {
   const my = ++reqId;
   skeleton();
-  $("refresh").disabled = true;
   try {
     const res = await fetch(`/api/brief?topic=${encodeURIComponent(current)}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -166,15 +164,15 @@ async function load() {
     render(data);
   } catch (e) {
     if (my !== reqId) return;
-    $("content").innerHTML = `<p class="error">Couldn't load the news right now. Try Refresh in a moment.</p>`;
+    $("content").innerHTML = `<p class="error">Couldn't load the brief right now. Try reloading the page in a moment.</p>`;
     $("updated").textContent = "";
-  } finally {
-    if (my === reqId) $("refresh").disabled = false;
   }
 }
 
 function render(d) {
-  $("updated").textContent = "Updated " + new Date(d.generatedAt).toLocaleTimeString("en-IN", { timeZone: IST, hour: "numeric", minute: "2-digit" }) + " IST";
+  const ed = new Date((d.edition || d.generatedAt.slice(0, 10)) + "T12:00:00Z");
+  $("today").textContent = "Morning edition · " + ed.toLocaleDateString("en-IN", { timeZone: IST, weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  $("updated").textContent = "Prepared " + new Date(d.generatedAt).toLocaleTimeString("en-IN", { timeZone: IST, hour: "numeric", minute: "2-digit" }) + " IST";
   let html = "";
   if (d.topline && d.topline.length) {
     html += `<section class="topline"><div class="kicker">Top line · ${esc(d.label)}</div><ul>${d.topline.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></section>`;
@@ -185,7 +183,7 @@ function render(d) {
     html += `<p class="notice">${why}</p>`;
   }
   if (!d.stories.length) {
-    html += `<p class="error">No stories came back from the feeds just now. Try another tab or Refresh.</p>`;
+    html += `<p class="error">No stories came back from the feeds for this edition. Try another tab.</p>`;
   }
   html += d.stories.map((s) => `
     <article>
@@ -197,7 +195,6 @@ function render(d) {
   $("content").innerHTML = html;
 }
 
-$("refresh").onclick = load;
 renderTabs();
 load();
 </script>

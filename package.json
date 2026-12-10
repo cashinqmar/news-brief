@@ -2,5 +2,8 @@
   "name": "sachin-news-brief",
   "private": true,
   "type": "module",
-  "description": "The Brief: RSS -> Netlify Function -> Claude -> cached JSON -> static frontend"
+  "description": "The Brief: a 6 AM IST morning news edition. RSS -> Claude -> Netlify Blobs -> static frontend",
+  "dependencies": {
+    "@netlify/blobs": "^11.1.13"
+  }
 }

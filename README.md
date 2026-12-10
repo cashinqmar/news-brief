@@ -1,25 +1,28 @@
 # The Brief
 
-A personal news summariser. Pick a topic, and Claude reads the latest headlines from several news sites and writes:
+A personal morning news digest. Every day at **6:00 AM IST**, Claude reads the latest headlines from several news sites, picks the most important stories in each topic and writes:
 - a 3–4 bullet **Top line** for the topic, and
 - for each story, a one-sentence summary plus **Why it matters** from a business angle.
 
 ## How it works
 
 ```
-RSS feeds (The Hindu, Mint, ET, BBC, Guardian, TechCrunch, …)
-        │  fetched server-side, parsed, de-duplicated, last ~36h only
+6:00 AM IST  scheduled function (netlify/functions/morning.mjs)
+        │  for each topic: fetch RSS feeds (Mint, ET, Indian Express, HT, BBC, Guardian, TechCrunch, Inc42…)
+        │  parse, de-duplicate, keep the last ~36h, send ~25 candidates to Claude (Haiku)
+        │  Claude ranks the 12 most important and writes Top line + summaries (JSON)
         ▼
-Netlify Function  /api/brief?topic=india
-        │  one call to Claude (Haiku) per topic, JSON output
+Netlify Blobs  store "brief-editions", one entry per topic = today's edition
         ▼
-Netlify CDN cache (30 min per topic, so Claude runs at most ~48×/day per topic)
+/api/brief?topic=india  (netlify/functions/brief.mjs) serves the saved edition instantly.
+        │  If today's edition is missing (e.g. the job failed), it builds it once on demand.
         ▼
 Static page (public/index.html): tabs, dark mode, mobile-first
 ```
 
-- `netlify/functions/brief.mjs`: feeds, parsing, Claude call and caching headers. No dependencies.
-- `public/index.html`: the whole frontend in one file.
+- `lib/brief.mjs`: feeds, parsing, the Claude call and the edition logic.
+- Claude runs 5 times a day in total (once per topic), so the cost is tiny.
+- To force a fresh edition early: Netlify → Logs & metrics → Functions → `morning` → Run now.
 
 ## Settings
 
