@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Brief</title>
+<meta name="description" content="A daily AI-summarised news brief.">
+<meta name="theme-color" content="#f6f1e7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16140f" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='12' fill='%231c1a16'/><text x='32' y='45' font-family='Georgia,serif' font-size='38' text-anchor='middle' fill='%23f6f1e7'>B</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f6f1e7; --card: #fbf8f1; --ink: #1c1a16; --muted: #6b655a; --rule: #d9d1c1;
+    --accent: #9a3b1d; --accent-soft: #f1e3d6; --shadow: 0 1px 0 rgba(0,0,0,.04);
+    --serif: "Newsreader", Georgia, "Times New Roman", serif;
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  [data-theme="dark"] {
+    --paper: #16140f; --card: #1e1b15; --ink: #ece6d8; --muted: #a39b8b;
+    --rule: #353026; --accent: #e08a62; --accent-soft: #2c221b; --shadow: none;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans);
+    line-height: 1.5; transition: background .2s, color .2s;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 0 20px 64px; padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
+  header { padding: 28px 0 12px; border-bottom: 3px double var(--rule); }
+  .masthead { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+  h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(40px, 9vw, 60px); line-height: 1; margin: 0; letter-spacing: -0.02em; }
+  .dateline { font-size: 13px; color: var(--muted); margin-top: 10px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .icon-btn {
+    border: 1px solid var(--rule); background: var(--card); color: var(--ink); border-radius: 999px;
+    height: 38px; min-width: 38px; padding: 0 12px; font: 500 13px var(--sans); cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .icon-btn:hover { border-color: var(--muted); }
+  .icon-btn:disabled { opacity: .5; cursor: default; }
+  .actions { display: flex; gap: 8px; }
+  nav {
+    position: sticky; top: 0; z-index: 5; background: var(--paper);
+    display: flex; gap: 6px; overflow-x: auto; padding: 12px 0; border-bottom: 1px solid var(--rule);
+    scrollbar-width: none;
+  }
+  nav::-webkit-scrollbar { display: none; }
+  nav button {
+    flex: none; border: 0; background: transparent; color: var(--muted); font: 500 14px var(--sans);
+    padding: 8px 14px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  }
+  nav button[aria-selected="true"] { background: var(--ink); color: var(--paper); }
+  .topline {
+    margin: 24px 0 8px; background: var(--accent-soft); border-left: 3px solid var(--accent);
+    padding: 16px 18px 14px; border-radius: 2px 8px 8px 2px;
+  }
+  .kicker { font: 600 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+  .topline ul { margin: 0; padding-left: 18px; font-family: var(--serif); font-size: 18px; line-height: 1.45; }
+  .topline li + li { margin-top: 6px; }
+  .notice { margin: 20px 0 0; font-size: 13px; color: var(--muted); background: var(--card); border: 1px dashed var(--rule); padding: 10px 14px; border-radius: 8px; }
+  article { padding: 20px 0; border-bottom: 1px solid var(--rule); }
+  article h2 { font-family: var(--serif); font-weight: 600; font-size: 22px; line-height: 1.25; margin: 0 0 8px; letter-spacing: -0.005em; }
+  article h2 a { color: inherit; text-decoration: none; }
+  article h2 a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .summary { font-family: var(--serif); font-size: 17px; margin: 0 0 8px; }
+  .why { font-size: 14px; color: var(--ink); margin: 0 0 10px; }
+  .why b { color: var(--accent); font-weight: 600; }
+  .meta { font-size: 12.5px; color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; }
+  .meta .src { font-weight: 600; color: var(--ink); opacity: .8; }
+  .skel { background: linear-gradient(90deg, var(--rule) 0%, var(--card) 50%, var(--rule) 100%); background-size: 200% 100%; animation: sh 1.3s infinite linear; border-radius: 4px; opacity: .6; }
+  @keyframes sh { from { background-position: 200% 0 } to { background-position: -200% 0 } }
+  .error { margin: 32px 0; text-align: center; color: var(--muted); }
+  footer { margin-top: 36px; font-size: 12.5px; color: var(--muted); text-align: center; }
+  @media (max-width: 520px) {
+    article h2 { font-size: 20px; }
+    .topline ul { font-size: 17px; }
+    .icon-btn .label { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="masthead">
+      <h1>The Brief</h1>
+      <div class="actions">
+        <button class="icon-btn" id="refresh" title="Refresh">↻<span class="label">Refresh</span></button>
+        <button class="icon-btn" id="theme" title="Toggle dark mode" aria-label="Toggle dark mode">◐</button>
+      </div>
+    </div>
+    <div class="dateline"><span id="today"></span><span id="updated"></span></div>
+  </header>
+
+  <nav id="tabs" role="tablist"></nav>
+  <main id="content" aria-live="polite"></main>
+
+  <footer>Summaries by Claude. Always check the original source.</footer>
+</div>
+
+<script>
+const TOPICS = [
+  ["india", "India"], ["business", "Business & Markets"], ["world", "World"],
+  ["tech", "Tech & AI"], ["startups", "Startups"],
+];
+const IST = "Asia/Kolkata";
+const $ = (id) => document.getElementById(id);
+const esc = (s = "") => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
+
+// Theme
+function applyTheme(t) { document.documentElement.dataset.theme = t; }
+const savedTheme = store.get("brief-theme");
+applyTheme(savedTheme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+$("theme").onclick = () => {
+  const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  applyTheme(t); store.set("brief-theme", t);
+};
+
+$("today").textContent = new Date().toLocaleDateString("en-IN", { timeZone: IST, weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+function ago(iso) {
+  if (!iso) return "";
+  const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} hr ago`;
+  return new Date(iso).toLocaleDateString("en-IN", { timeZone: IST, day: "numeric", month: "short" });
+}
+
+let current = store.get("brief-topic") || "india";
+if (!TOPICS.some(([id]) => id === current)) current = "india";
+
+function renderTabs() {
+  $("tabs").innerHTML = TOPICS.map(([id, label]) =>
+    `<button role="tab" aria-selected="${id === current}" data-id="${id}">${esc(label)}</button>`).join("");
+  $("tabs").querySelectorAll("button").forEach((b) => (b.onclick = () => {
+    if (b.dataset.id === current) return;
+    current = b.dataset.id; store.set("brief-topic", current); renderTabs(); load();
+    b.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+  }));
+}
+
+function skeleton() {
+  const line = (w, h = 14) => `<div class="skel" style="height:${h}px;width:${w}%;margin:8px 0"></div>`;
+  $("content").innerHTML =
+    `<div class="topline"><div class="kicker">Top line</div>${line(92, 16)}${line(80, 16)}${line(86, 16)}</div>` +
+    Array.from({ length: 4 }, () => `<article>${line(85, 22)}${line(95)}${line(70)}${line(30, 11)}</article>`).join("");
+}
+
+let reqId = 0;
+async function load() {
+  const my = ++reqId;
+  skeleton();
+  $("refresh").disabled = true;
+  try {
+    const res = await fetch(`/api/brief?topic=${encodeURIComponent(current)}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (my !== reqId) return;
+    render(data);
+  } catch (e) {
+    if (my !== reqId) return;
+    $("content").innerHTML = `<p class="error">Couldn't load the news right now. Try Refresh in a moment.</p>`;
+    $("updated").textContent = "";
+  } finally {
+    if (my === reqId) $("refresh").disabled = false;
+  }
+}
+
+function render(d) {
+  $("updated").textContent = "Updated " + new Date(d.generatedAt).toLocaleTimeString("en-IN", { timeZone: IST, hour: "numeric", minute: "2-digit" }) + " IST";
+  let html = "";
+  if (d.topline && d.topline.length) {
+    html += `<section class="topline"><div class="kicker">Top line · ${esc(d.label)}</div><ul>${d.topline.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></section>`;
+  } else if (d.stories.length) {
+    const why = d.ai && d.ai.reason === "no-key"
+      ? "AI summaries are off: no Claude API key is set on the site yet. Showing headlines."
+      : "AI summary unavailable right now. Showing headlines.";
+    html += `<p class="notice">${why}</p>`;
+  }
+  if (!d.stories.length) {
+    html += `<p class="error">No stories came back from the feeds just now. Try another tab or Refresh.</p>`;
+  }
+  html += d.stories.map((s) => `
+    <article>
+      <h2><a href="${esc(s.link)}" target="_blank" rel="noopener">${esc(s.title)}</a></h2>
+      ${s.summary ? `<p class="summary">${esc(s.summary)}</p>` : s.snippet ? `<p class="summary">${esc(s.snippet)}</p>` : ""}
+      ${s.why ? `<p class="why"><b>Why it matters:</b> ${esc(s.why)}</p>` : ""}
+      <div class="meta"><span class="src">${esc(s.source)}</span>${s.published ? `<span>${ago(s.published)}</span>` : ""}</div>
+    </article>`).join("");
+  $("content").innerHTML = html;
+}
+
+$("refresh").onclick = load;
+renderTabs();
+load();
+</script>
+</body>
+</html>

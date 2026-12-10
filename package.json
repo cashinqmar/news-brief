@@ -1,0 +1,6 @@
+{
+  "name": "sachin-news-brief",
+  "private": true,
+  "type": "module",
+  "description": "The Brief: RSS -> Netlify Function -> Claude -> cached JSON -> static frontend"
+}
