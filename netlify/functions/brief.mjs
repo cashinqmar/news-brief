@@ -5,8 +5,8 @@ export const TOPICS = {
   india: {
     label: "India",
     feeds: [
-      ["The Hindu", "https://www.thehindu.com/news/national/feeder/default.rss"],
       ["Indian Express", "https://indianexpress.com/section/india/feed/"],
+      ["Hindustan Times", "https://www.hindustantimes.com/feeds/rss/india-news/rssfeed.xml"],
       ["Mint", "https://www.livemint.com/rss/news"],
     ],
   },
@@ -44,7 +44,8 @@ export const TOPICS = {
   },
 };
 
-const MAX_STORIES = 15;
+const MAX_CANDIDATES = 25; // sent to Claude, which picks the most important
+const MAX_STORIES = 12; // shown
 const MAX_PER_SOURCE = 6;
 const MAX_AGE_HOURS = 36;
 
@@ -60,13 +61,16 @@ const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", 
 
 export function clean(s = "") {
   let t = String(s).replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
-  t = t.replace(/&(#x?[0-9a-f]+|\w+);/gi, (m, e) => {
-    if (e[0] === "#") {
-      const n = e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-      return Number.isFinite(n) ? String.fromCodePoint(n) : m;
-    }
-    return ENTITIES[e.toLowerCase()] ?? m;
-  });
+  // decode twice: some feeds double-encode (e.g. &amp;nbsp;)
+  for (let pass = 0; pass < 2; pass++) {
+    t = t.replace(/&(#x?[0-9a-f]+|\w+);/gi, (m, e) => {
+      if (e[0] === "#") {
+        const n = e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+        return Number.isFinite(n) ? String.fromCodePoint(n) : m;
+      }
+      return ENTITIES[e.toLowerCase()] ?? m;
+    });
+  }
   // entities may have hidden markup (e.g. &lt;p&gt;) — strip tags after decoding
   t = t.replace(/<[^>]*>/g, " ");
   return t.replace(/\s+/g, " ").trim();
@@ -138,7 +142,7 @@ export function selectStories(items, now = Date.now()) {
     seen.add(key);
     perSource[it.source] = (perSource[it.source] || 0) + 1;
     out.push(it);
-    if (out.length >= MAX_STORIES) break;
+    if (out.length >= MAX_CANDIDATES) break;
   }
   return out;
 }
@@ -166,10 +170,12 @@ Topic: ${topicLabel}. Today's stories (from RSS feeds):
 
 ${list}
 
+Pick the ${MAX_STORIES} most significant stories for this reader (policy, economy, business, geopolitics, technology, major national events). Skip minor local crime, campus events, obituaries, listicles and trivia. Order them from most to least important.
+
 Return ONLY valid JSON, no markdown, in exactly this shape:
 {"topline": ["3-4 short bullets capturing the most important developments across these stories"],
  "stories": [{"i": <index>, "summary": "one plain-English sentence on what happened", "why": "one short line on why it matters, through a business / economy / strategy lens"}]}
-Include every story index. Use only facts present in the headlines and snippets; do not invent numbers or details. Keep each summary under 30 words and each "why" under 20 words.`;
+Use only facts present in the headlines and snippets; do not invent numbers or details. Keep each summary under 30 words and each "why" under 20 words.`;
 
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 45000);
@@ -211,14 +217,18 @@ export default async (req) => {
   let ai = { ok: false, reason: "no-stories" };
   if (stories.length) ai = await summarise(topic.label, stories);
 
+  let shown = stories.slice(0, MAX_STORIES);
   if (ai.ok && Array.isArray(ai.stories)) {
+    const picked = [];
+    const used = new Set();
     for (const s of ai.stories) {
-      const st = stories[Number(s.i)];
-      if (st) {
-        st.summary = s.summary;
-        st.why = s.why;
-      }
+      const idx = Number(s.i);
+      const st = stories[idx];
+      if (!st || used.has(idx)) continue;
+      used.add(idx);
+      picked.push({ ...st, summary: s.summary, why: s.why });
     }
+    if (picked.length) shown = picked.slice(0, MAX_STORIES);
   }
 
   const body = {
@@ -227,7 +237,7 @@ export default async (req) => {
     generatedAt: new Date().toISOString(),
     ai: ai.ok ? { ok: true, model: ai.model } : { ok: false, reason: ai.reason },
     topline: ai.ok && Array.isArray(ai.topline) ? ai.topline : [],
-    stories,
+    stories: shown,
     failedSources,
   };
   if (!ai.ok && ai.detail) console.log("AI summary failed:", ai.reason, ai.detail);
