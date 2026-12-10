@@ -184,7 +184,7 @@ Use only facts present in the headlines and snippets; do not invent numbers or d
       method: "POST",
       signal: ctrl.signal,
       headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model, max_tokens: 3000, messages: [{ role: "user", content: prompt }] }),
+      body: JSON.stringify({ model, max_tokens: 6000, thinking: { type: "disabled" }, messages: [{ role: "user", content: prompt }] }),
     });
     if (!res.ok) return { ok: false, reason: `api-${res.status}`, detail: (await res.text()).slice(0, 300) };
     const data = await res.json();
